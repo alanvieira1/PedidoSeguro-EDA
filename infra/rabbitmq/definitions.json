@@ -1,0 +1,43 @@
+{
+  "rabbit_version": "3.12",
+  "users": [{"name": "guest", "password_hash": "bQO/...,", "tags": "administrator"}],
+  "vhosts": [{"name": "/"}],
+  "permissions": [{"user": "guest", "vhost": "/", "configure": ".*", "write": ".*", "read": ".*"}],
+  "exchanges": [
+    {"name": "pedidos.exchange", "vhost": "/", "type": "topic", "durable": true},
+    {"name": "pagamento.retry.exchange", "vhost": "/", "type": "direct", "durable": true},
+    {"name": "pagamento.dlq.exchange", "vhost": "/", "type": "direct", "durable": true}
+  ],
+  "queues": [
+    {
+      "name": "pagamento.pedido_criado",
+      "vhost": "/",
+      "durable": true,
+      "arguments": {
+        "x-dead-letter-exchange": "pagamento.retry.exchange",
+        "x-dead-letter-routing-key": "pagamento.retry"
+      }
+    },
+    {
+      "name": "pagamento.retry",
+      "vhost": "/",
+      "durable": true,
+      "arguments": {
+        "x-message-ttl": 10000, 
+        "x-dead-letter-exchange": "pedidos.exchange",
+        "x-dead-letter-routing-key": "pedido.criado"
+      }
+    },
+    {
+      "name": "pagamento.dlq",
+      "vhost": "/",
+      "durable": true,
+      "arguments": {}
+    }
+  ],
+  "bindings": [
+    {"source": "pedidos.exchange", "vhost": "/", "destination": "pagamento.pedido_criado", "destination_type": "queue", "routing_key": "pedido.criado"},
+    {"source": "pagamento.retry.exchange", "vhost": "/", "destination": "pagamento.retry", "destination_type": "queue", "routing_key": "pagamento.retry"},
+    {"source": "pagamento.dlq.exchange", "vhost": "/", "destination": "pagamento.dlq", "destination_type": "queue", "routing_key": "pagamento.dlq"}
+  ]
+}
