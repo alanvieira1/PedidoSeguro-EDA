@@ -52,5 +52,4 @@ npm install && npm run start:dev
 # Terminal 5: Frontend
 cd frontend
 npm install && npm run dev
-cd frontend
-npm install && npm run dev
+
