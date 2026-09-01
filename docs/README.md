@@ -1,55 +1,55 @@
 # PedidoSeguro (EDA)
 
-Um ecossistema de microsserviços construído com **Node.js (NestJS)**, **RabbitMQ** e **PostgreSQL**, desenhado para orquestrar transações complexas em uma Arquitetura Orientada a Eventos (Event-Driven Architecture). O sistema resolve problemas críticos de comunicação distribuída, eliminando chamadas síncronas diretas entre os serviços de domínio.
+A microservices ecosystem built with **Node.js (NestJS)**, **RabbitMQ**, and **PostgreSQL**, designed to orchestrate complex transactions using an Event-Driven Architecture (EDA). The system solves critical distributed communication problems by eliminating direct synchronous calls between domain services.
 
-## Destaques de Engenharia e Padrões Arquiteturais
+## Engineering Highlights and Architectural Patterns
 
-*   **Transactional Outbox Pattern & Polling Concorrente:** Eliminação do problema de *dual-write* ao gravar o pedido e o evento na tabela `outbox_events` na mesma transação ACID. A publicação assíncrona é feita via *polling* seguro com `SELECT ... FOR UPDATE SKIP LOCKED`, prevenindo concorrência entre múltiplas instâncias do worker.
-*   **Saga Coreografada & Fluxos de Compensação:** Gerenciamento do ciclo de vida de transações distribuídas sem um orquestrador central. Se o pagamento for aprovado mas o estoque estiver indisponível, o sistema executa automaticamente um evento de estorno (compensação) e atualiza a saga para cancelada.
-*   **Idempotência Rigorosa:** Todos os consumidores (workers) processam mensagens de forma idempotente utilizando a tabela `processed_events` e travas de banco de dados (`pessimistic_write`). Isso garante que clientes não sejam cobrados ou estoques não sejam deduzidos duas vezes caso o RabbitMQ reentregue mensagens.
-*   **Resiliência (DLQ e Retry com Backoff):** Topologia avançada no RabbitMQ utilizando `x-dead-letter-exchange` encadeado e TTL. Falhas intermitentes descansam em uma fila de retry temporizada. Após as tentativas configuradas, a mensagem é movida para uma Dead Letter Queue (DLQ) isolada, sem travar o processamento das filas principais.
+* **Transactional Outbox Pattern & Concurrent Polling:** Elimination of the *dual-write* problem by writing the order and event to the `outbox_events` table within the same ACID transaction. Asynchronous publishing is handled through safe polling using `SELECT ... FOR UPDATE SKIP LOCKED`, preventing concurrency between multiple worker instances.
+* **Choreographed Saga & Compensation Flows:** Management of the lifecycle of distributed transactions without a centralized orchestrator. If payment is approved but inventory is subsequently unavailable, the system automatically executes a refund event (compensation) and updates the saga status to cancelled.
+* **Strict Idempotency:** All consumers (workers) process messages idempotently using the `processed_events` table and database locks (`pessimistic_write`). This ensures that customers are not charged or inventory deducted twice if RabbitMQ redelivers messages.
+* **Resilience (DLQ and Retry with Backoff):** Advanced RabbitMQ topology using chained `x-dead-letter-exchange` and TTL. Intermittent failures are held in a timed retry queue. After the configured number of attempts, the message is moved to an isolated Dead Letter Queue (DLQ), without blocking the processing of the main queues.
 
-## Modelo de Arquitetura
+## Architecture Model
 
-O sistema é dividido em domínios isolados, cada um com seu próprio banco de dados, forçando a consistência eventual e impedindo o acoplamento:
+The system is divided into isolated domains, each with its own database, enforcing eventual consistency and preventing coupling:
 
-1.  **Pedidos Service (API + Outbox Relay):** Recebe o POST de criação, persiste de forma atômica e publica o evento. Consome os eventos terminais para fechar a saga como Confirmado ou Cancelado.
-2.  **Pagamento Service:** Valida a regra de negócio simulada, recusa limites excedidos e processa o estorno compensatório caso o estoque seja negado posteriormente.
-3.  **Estoque Service:** Deduz os itens atomicamente e reserva o estoque, ou emite eventos de indisponibilidade.
-4.  **Notificação Service:** Consumidor final que simula o disparo de comunicações ao usuário.
-5.  **Frontend (React/Vite):** Dashboard para simulação e observabilidade em tempo real.
+1. **Orders Service (API + Outbox Relay):** Receives the order creation POST request, persists it atomically, and publishes the event. Consumes terminal events to close the saga as Confirmed or Cancelled.
+2. **Payment Service:** Validates the simulated business rules, rejects transactions exceeding predefined limits, and processes the compensating refund if inventory is subsequently denied.
+3. **Inventory Service:** Atomically deducts items and reserves inventory, or emits inventory-unavailable events.
+4. **Notification Service:** Final consumer that simulates sending communications to the user.
+5. **Frontend (React/Vite):** Dashboard for simulation and real-time observability.
 
 ## Tech Stack
 
-*   **Backend:** Node.js, TypeScript, NestJS
-*   **Mensageria:** RabbitMQ (Exchanges, Queues, DLX, TTL)
-*   **Banco de Dados:** PostgreSQL (TypeORM) - Uma instância lógica para cada microsserviço
-*   **Frontend:** React, Vite, Axios
-*   **Infraestrutura:** Docker, Docker Compose
+* **Backend:** Node.js, TypeScript, NestJS
+* **Messaging:** RabbitMQ (Exchanges, Queues, DLX, TTL)
+* **Database:** PostgreSQL (TypeORM) - One logical instance for each microservice
+* **Frontend:** React, Vite, Axios
+* **Infrastructure:** Docker, Docker Compose
 
-## Execução
+## Running
 
 ```bash
 cd infra
 docker compose up -d
 
-# Terminal 1: Serviço de Pedidos
+# Terminal 1: Orders Service
 cd pedidos-service
 npm install && npm run start:dev
 
-# Terminal 2: Serviço de Pagamento
+# Terminal 2: Payment Service
 cd pagamento-service
 npm install && npm run start:dev
 
-# Terminal 3: Serviço de Estoque
+# Terminal 3: Inventory Service
 cd estoque-service
 npm install && npm run start:dev
 
-# Terminal 4: Serviço de Notificação
+# Terminal 4: Notification Service
 cd notificacao-service
 npm install && npm run start:dev
 
 # Terminal 5: Frontend
 cd frontend
 npm install && npm run dev
-
+```
