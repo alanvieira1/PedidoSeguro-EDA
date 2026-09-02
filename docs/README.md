@@ -1,4 +1,4 @@
-# PedidoSeguro (EDA)
+# SafeRequests (EDA)
 
 A microservices ecosystem built with **Node.js (NestJS)**, **RabbitMQ**, and **PostgreSQL**, designed to orchestrate complex transactions using an Event-Driven Architecture (EDA). The system solves critical distributed communication problems by eliminating direct synchronous calls between domain services.
 
